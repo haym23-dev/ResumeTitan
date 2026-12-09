@@ -49,3 +49,49 @@ func (s *Service) SignupHandler() http.HandlerFunc {
 		httpx.WriteJSON(w, http.StatusCreated, map[string]Account{"user": account})
 	}
 }
+
+// loginRequest is the JSON body of POST /api/auth/login.
+type loginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+// LoginHandler returns the POST /api/auth/login handler.
+func (s *Service) LoginHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req loginRequest
+		if err := httpx.DecodeJSON(r, &req); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+
+		account, token, err := s.Login(r.Context(), req.Email, req.Password)
+		switch {
+		case errors.Is(err, ErrInvalidCredentials):
+			httpx.WriteError(w, httpx.Unauthorized("invalid email or password"))
+			return
+		case err != nil:
+			httpx.WriteError(w, httpx.Internal(r.Context(), err))
+			return
+		}
+
+		s.setSessionCookie(w, token)
+		httpx.WriteJSON(w, http.StatusOK, map[string]Account{"user": account})
+	}
+}
+
+// LogoutHandler returns the POST /api/auth/logout handler. It is idempotent:
+// it clears the cookie and deletes the session row when present, and always
+// responds 204.
+func (s *Service) LogoutHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if token, ok := sessionTokenFromRequest(r); ok {
+			if err := s.Logout(r.Context(), token); err != nil {
+				httpx.WriteError(w, httpx.Internal(r.Context(), err))
+				return
+			}
+		}
+		s.clearSessionCookie(w)
+		httpx.WriteNoContent(w)
+	}
+}

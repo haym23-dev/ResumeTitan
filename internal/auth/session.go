@@ -47,6 +47,13 @@ func (s *Service) createSession(ctx context.Context, userID int64) (string, erro
 	return token, nil
 }
 
+// hashToken returns the SHA-256 of a cookie value, matching what createSession
+// stored in sessions.token_hash.
+func hashToken(token string) []byte {
+	sum := sha256.Sum256([]byte(token))
+	return sum[:]
+}
+
 // setSessionCookie writes the session cookie for token.
 func (s *Service) setSessionCookie(w http.ResponseWriter, token string) {
 	http.SetCookie(w, &http.Cookie{
@@ -58,4 +65,26 @@ func (s *Service) setSessionCookie(w http.ResponseWriter, token string) {
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   int(s.SessionTTL.Seconds()),
 	})
+}
+
+// clearSessionCookie expires the session cookie.
+func (s *Service) clearSessionCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     SessionCookieName,
+		Value:    "",
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   -1,
+	})
+}
+
+// sessionTokenFromRequest returns the raw session cookie value if present.
+func sessionTokenFromRequest(r *http.Request) (string, bool) {
+	c, err := r.Cookie(SessionCookieName)
+	if err != nil || c.Value == "" {
+		return "", false
+	}
+	return c.Value, true
 }

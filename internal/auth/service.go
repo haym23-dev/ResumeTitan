@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -16,6 +17,22 @@ import (
 // an account. Callers must render it as a generic failure that does not reveal
 // whether an account exists.
 var ErrEmailTaken = errors.New("auth: email already taken")
+
+// ErrInvalidCredentials is returned by Login for an unknown email, an account
+// with no password, or a wrong password. It is deliberately the same error for
+// every case so the response cannot reveal which one happened.
+var ErrInvalidCredentials = errors.New("auth: invalid email or password")
+
+// dummyPasswordHash is a real argon2id hash verified against when the email is
+// unknown (or has no password), so login spends the same time as a genuine
+// check and cannot be used as an account-existence oracle.
+var dummyPasswordHash = func() string {
+	hash, err := HashPassword("resumetitan-timing-equalizer")
+	if err != nil {
+		panic("auth: cannot hash timing-equalizer password: " + err.Error())
+	}
+	return hash
+}()
 
 // Account is the safe, serializable view of a user. It deliberately has no
 // password hash field, so it can never leak one.
@@ -77,6 +94,64 @@ func (s *Service) Signup(ctx context.Context, email, name, password string) (Acc
 		return Account{}, "", fmt.Errorf("create session: %w", err)
 	}
 	return accountFrom(user), token, nil
+}
+
+// Login verifies credentials and starts a session. Every failure mode —
+// unknown email, no password on the account, wrong password — returns
+// ErrInvalidCredentials after comparable work. An older or bcrypt hash is
+// upgraded to the current argon2id parameters on success.
+func (s *Service) Login(ctx context.Context, email, password string) (Account, string, error) {
+	email = NormalizeEmail(email)
+
+	user, err := s.DB.ReaderQueries().GetUserByEmail(ctx, email)
+	if errors.Is(err, sql.ErrNoRows) {
+		_, _, _ = VerifyPassword(password, dummyPasswordHash)
+		return Account{}, "", ErrInvalidCredentials
+	}
+	if err != nil {
+		return Account{}, "", fmt.Errorf("look up email: %w", err)
+	}
+	if user.PasswordHash == nil {
+		_, _, _ = VerifyPassword(password, dummyPasswordHash)
+		return Account{}, "", ErrInvalidCredentials
+	}
+
+	ok, needsRehash, err := VerifyPassword(password, *user.PasswordHash)
+	if err != nil {
+		// The stored hash is malformed. Treat it as a failed login so the
+		// response stays uniform, but leave a server-side trace.
+		slog.Error("verify stored password hash", "user_id", user.ID, "err", err)
+		return Account{}, "", ErrInvalidCredentials
+	}
+	if !ok {
+		return Account{}, "", ErrInvalidCredentials
+	}
+
+	if needsRehash {
+		// Upgrading the hash is best-effort: never block a valid login on it.
+		if hash, herr := HashPassword(password); herr != nil {
+			slog.Error("rehash password", "user_id", user.ID, "err", herr)
+		} else if uerr := s.DB.WriterQueries().UpdateUserPassword(ctx, sqlcgen.UpdateUserPasswordParams{
+			PasswordHash: &hash,
+			ID:           user.ID,
+		}); uerr != nil {
+			slog.Error("persist upgraded password hash", "user_id", user.ID, "err", uerr)
+		}
+	}
+
+	token, err := s.createSession(ctx, user.ID)
+	if err != nil {
+		return Account{}, "", fmt.Errorf("create session: %w", err)
+	}
+	return accountFrom(user), token, nil
+}
+
+// Logout deletes the session for token. An empty token is a no-op.
+func (s *Service) Logout(ctx context.Context, token string) error {
+	if token == "" {
+		return nil
+	}
+	return s.DB.WriterQueries().DeleteSession(ctx, hashToken(token))
 }
 
 func accountFrom(u sqlcgen.User) Account {

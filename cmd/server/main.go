@@ -70,6 +70,8 @@ func run(ctx context.Context, stop func()) error {
 
 	authSvc := auth.NewService(database, cfg.SessionTTL)
 	mux.HandleFunc("POST /api/auth/signup", authSvc.SignupHandler())
+	mux.HandleFunc("POST /api/auth/login", authSvc.LoginHandler())
+	mux.HandleFunc("POST /api/auth/logout", authSvc.LogoutHandler())
 
 	mux.HandleFunc("/api/", httpx.NotFoundHandler)
 

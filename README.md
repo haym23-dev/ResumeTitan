@@ -211,6 +211,8 @@ The frontend is served at `/` (with a custom `404.html`). The JSON API lives und
 | ------ | -------------------- | ----------------------------------------------------- |
 | `GET`  | `/api/health`        | `{"ok": true}`                                        |
 | `POST` | `/api/auth/signup`   | `201` with `{"user": …}` and a `__Host-session` cookie |
+| `POST` | `/api/auth/login`    | `200` with `{"user": …}` and a `__Host-session` cookie |
+| `POST` | `/api/auth/logout`   | `204`, clears the session cookie and deletes the row   |
 
 ### Planned
 
