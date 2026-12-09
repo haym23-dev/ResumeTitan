@@ -90,3 +90,17 @@ func (q *Queries) GetUserBySessionToken(ctx context.Context, tokenHash []byte) (
 	)
 	return i, err
 }
+
+const updateSessionExpiry = `-- name: UpdateSessionExpiry :exec
+UPDATE sessions SET expires_at = ? WHERE token_hash = ?
+`
+
+type UpdateSessionExpiryParams struct {
+	ExpiresAt int64
+	TokenHash []byte
+}
+
+func (q *Queries) UpdateSessionExpiry(ctx context.Context, arg UpdateSessionExpiryParams) error {
+	_, err := q.db.ExecContext(ctx, updateSessionExpiry, arg.ExpiresAt, arg.TokenHash)
+	return err
+}
