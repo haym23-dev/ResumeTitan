@@ -11,6 +11,8 @@ coverage.out
 docs/
 deprecated/
 *.db
+*.db-shm
+*.db-wal
 .env
 .dockerignore
 fly.toml
