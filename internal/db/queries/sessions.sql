@@ -11,6 +11,9 @@ SELECT users.* FROM sessions
 JOIN users ON users.id = sessions.user_id
 WHERE sessions.token_hash = ? AND sessions.expires_at > unixepoch();
 
+-- name: UpdateSessionExpiry :exec
+UPDATE sessions SET expires_at = ? WHERE token_hash = ?;
+
 -- name: DeleteSession :exec
 DELETE FROM sessions WHERE token_hash = ?;
 

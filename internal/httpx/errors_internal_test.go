@@ -41,7 +41,7 @@ func TestWriteErrors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			writeError(rec, tt.err)
+			WriteError(rec, tt.err)
 
 			if rec.Code != tt.wantStatus {
 				t.Errorf("status = %d, want %d", rec.Code, tt.wantStatus)
@@ -67,7 +67,7 @@ func TestEveryCodeHasStatus(t *testing.T) {
 func TestInternalDoesNotLeak(t *testing.T) {
 	secret := `pq: relation "users" does not exist`
 	rec := httptest.NewRecorder()
-	writeError(rec, Internal(context.Background(), errors.New(secret)))
+	WriteError(rec, Internal(context.Background(), errors.New(secret)))
 
 	body := rec.Body.String()
 	if strings.Contains(body, "pq:") || strings.Contains(body, "goroutine") {
@@ -80,7 +80,7 @@ func TestInternalDoesNotLeak(t *testing.T) {
 
 func TestWriteErrorUnmappedCodeFailsClosed(t *testing.T) {
 	rec := httptest.NewRecorder()
-	writeError(rec, &APIError{Code: "invalid", Message: "should not reach the client"})
+	WriteError(rec, &APIError{Code: "invalid", Message: "should not reach the client"})
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("status %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -98,7 +98,7 @@ func TestWriteErrorUnmappedCodeFailsClosed(t *testing.T) {
 
 func TestWriteErrorNilFailsClosed(t *testing.T) {
 	rec := httptest.NewRecorder()
-	writeError(rec, nil)
+	WriteError(rec, nil)
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusInternalServerError)

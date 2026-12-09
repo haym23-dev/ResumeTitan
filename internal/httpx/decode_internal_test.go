@@ -79,11 +79,11 @@ func TestDecodeJSON(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/api/thing", strings.NewReader(tt.body))
 			var got decodeTarget
 
-			apiErr := decodeJSON(req, &got)
+			apiErr := DecodeJSON(req, &got)
 
 			if tt.wantCode == "" {
 				if apiErr != nil {
-					t.Fatalf("decodeJSON() = %v, want nil", apiErr)
+					t.Fatalf("DecodeJSON() = %v, want nil", apiErr)
 				}
 				if got != tt.want {
 					t.Errorf("decoded = %+v, want %+v", got, tt.want)
@@ -92,7 +92,7 @@ func TestDecodeJSON(t *testing.T) {
 			}
 
 			if apiErr == nil {
-				t.Fatal("decodeJSON() = nil, want an error")
+				t.Fatal("DecodeJSON() = nil, want an error")
 			}
 			if apiErr.Code != tt.wantCode {
 				t.Errorf("Code = %q, want %q", apiErr.Code, tt.wantCode)
@@ -112,10 +112,10 @@ func TestDecodeJSONOversizedBody(t *testing.T) {
 	req.Body = http.MaxBytesReader(httptest.NewRecorder(), io.NopCloser(strings.NewReader(body)), 20)
 
 	var got decodeTarget
-	apiErr := decodeJSON(req, &got)
+	apiErr := DecodeJSON(req, &got)
 
 	if apiErr == nil {
-		t.Fatal("decodeJSON() = nil, want an error")
+		t.Fatal("DecodeJSON() = nil, want an error")
 	}
 	if apiErr.Code != CodeTooLarge {
 		t.Errorf("Code = %q, want %q", apiErr.Code, CodeTooLarge)

@@ -75,7 +75,14 @@ Then open <http://localhost:8080>.
 | `DATABASE_PATH`      | Path to the SQLite file (parent dir is created)     | `./db/resumetitan.db` |
 | `BACKUP_DIR`         | Directory for database snapshots                    | `<DATABASE_PATH dir>/backups` |
 | `BACKUP_KEEP`        | Number of recent snapshots to keep                  | `7`       |
-| `SESSION_SECRET`     | Signs session cookies                               | —         |
+| `APP_BASE_URL`       | Public origin used to build links in auth email     | `http://localhost:8080` |
+| `DEV_MODE`           | Print outbound email to the log instead of sending  | `true`    |
+| `SESSION_TTL`        | Sliding session lifetime (Go duration, e.g. `720h`) | `720h`    |
+| `SMTP_HOST`          | SMTP relay host (required unless `DEV_MODE=true`)   | —         |
+| `SMTP_PORT`          | SMTP relay port                                     | `587`     |
+| `SMTP_USER`          | SMTP username (relay-dependent)                     | —         |
+| `SMTP_PASS`          | SMTP password (relay-dependent)                     | —         |
+| `MAIL_FROM`          | `From:` address on outbound auth email              | —         |
 | `OPENROUTER_BASE_URL`| Base URL for the LLM API                            | —         |
 | `OPENROUTER_API_KEY` | API key for the LLM                                 | —         |
 
@@ -200,9 +207,10 @@ The frontend is served at `/` (with a custom `404.html`). The JSON API lives und
 
 ### Implemented
 
-| Method | Route         | Response              |
-| ------ | ------------- | --------------------- |
-| `GET`  | `/api/health` | `{"ok": true}`        |
+| Method | Route                | Response                                              |
+| ------ | -------------------- | ----------------------------------------------------- |
+| `GET`  | `/api/health`        | `{"ok": true}`                                        |
+| `POST` | `/api/auth/signup`   | `201` with `{"user": …}` and a `__Host-session` cookie |
 
 ### Planned
 

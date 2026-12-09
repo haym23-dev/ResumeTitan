@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"resumetitan/internal/auth"
 	"resumetitan/internal/config"
 	"resumetitan/internal/db"
 	"resumetitan/internal/httpx"
@@ -66,6 +67,10 @@ func run(ctx context.Context, stop func()) error {
 	mux.Handle("/", static)
 	mux.HandleFunc("GET /api/health", httpx.HealthHandler(database))
 	mux.HandleFunc("GET /api/ping", httpx.HandlePing)
+
+	authSvc := auth.NewService(database, cfg.SessionTTL)
+	mux.HandleFunc("POST /api/auth/signup", authSvc.SignupHandler())
+
 	mux.HandleFunc("/api/", httpx.NotFoundHandler)
 
 	// ---Add middleware---
