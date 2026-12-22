@@ -9,6 +9,10 @@ import (
 )
 
 type Querier interface {
+	// Claims a live token for one call: the row is gone by the time the caller acts
+	// on it, so a token can only ever be used once. Returns the owner, or no rows
+	// when the token is unknown, expired or of the wrong purpose.
+	ClaimEmailToken(ctx context.Context, arg ClaimEmailTokenParams) (int64, error)
 	CreateEmailToken(ctx context.Context, arg CreateEmailTokenParams) error
 	CreateResume(ctx context.Context, arg CreateResumeParams) (Resume, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) error

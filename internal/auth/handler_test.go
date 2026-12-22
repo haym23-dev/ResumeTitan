@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -12,12 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"resumetitan/internal/db/dbtest"
+	"resumetitan/internal/httpx"
 )
 
 func newTestService(t *testing.T) *Service {
 	t.Helper()
-	return NewService(dbtest.New(t), time.Hour)
+	svc, _ := newTestServiceWithMail(t)
+	return svc
 }
 
 func postSignup(t *testing.T, s *Service, body string) *httptest.ResponseRecorder {
@@ -155,6 +157,26 @@ func TestSignupDuplicateIsGeneric(t *testing.T) {
 	}
 	if len(second.Result().Cookies()) != 0 {
 		t.Errorf("duplicate response set cookies: %v", second.Result().Cookies())
+	}
+}
+
+func TestSignupThrottledPerIP(t *testing.T) {
+	s := newTestService(t)
+	s.now = func() time.Time { return limiterNow }
+
+	for i := 1; i <= attemptLimit; i++ {
+		rec := postSignup(t, s, fmt.Sprintf(`{"email":"user%d@example.com","password":"supersecret1"}`, i))
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("signup %d: status = %d, want 201; body = %s", i, rec.Code, rec.Body)
+		}
+	}
+
+	rec := postSignup(t, s, `{"email":"one-too-many@example.com","password":"supersecret1"}`)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("status = %d, want 429; body = %s", rec.Code, rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), string(httpx.CodeTooManyRequests)) {
+		t.Errorf("body = %s, want code %q", rec.Body, httpx.CodeTooManyRequests)
 	}
 }
 

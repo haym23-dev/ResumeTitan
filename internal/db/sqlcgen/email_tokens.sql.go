@@ -9,6 +9,27 @@ import (
 	"context"
 )
 
+const claimEmailToken = `-- name: ClaimEmailToken :one
+DELETE FROM email_tokens
+WHERE token_hash = ? AND purpose = ? AND expires_at > unixepoch()
+RETURNING user_id
+`
+
+type ClaimEmailTokenParams struct {
+	TokenHash []byte
+	Purpose   string
+}
+
+// Claims a live token for one call: the row is gone by the time the caller acts
+// on it, so a token can only ever be used once. Returns the owner, or no rows
+// when the token is unknown, expired or of the wrong purpose.
+func (q *Queries) ClaimEmailToken(ctx context.Context, arg ClaimEmailTokenParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, claimEmailToken, arg.TokenHash, arg.Purpose)
+	var user_id int64
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
 const createEmailToken = `-- name: CreateEmailToken :exec
 INSERT INTO email_tokens (token_hash, user_id, purpose, expires_at)
 VALUES (?, ?, ?, ?)

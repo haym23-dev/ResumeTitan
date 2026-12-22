@@ -159,3 +159,44 @@
   padding-block: var(--space-7);
 }
 .feature h3 { margin-bottom: var(--space-2); }
+
+/*
+  From register.html, login.html and forgot-password.html (E3.10).
+  The pages the emailed reset/verify links land on (E3.11) reuse .auth, .card
+  and .auth__error so they look the same.
+*/
+.auth {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-7);
+}
+
+.auth__card {
+  width: 100%;
+  max-width: 27rem;
+}
+
+.auth__hint {
+  font-size: 0.85rem;
+}
+
+.auth__error,
+.auth__notice {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-left-width: 3px;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+}
+
+.auth__error {
+  border-color: var(--color-danger-light);
+  border-left-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.auth__notice {
+  border-color: var(--color-border);
+  border-left-color: var(--color-main);
+  background-color: var(--color-main-lightest);
+}

@@ -18,9 +18,10 @@ const SessionCookieName = "__Host-session"
 // sessionTokenBytes is the entropy in a session token before encoding.
 const sessionTokenBytes = 32
 
-// newSessionToken returns a fresh random token (the cookie value) and the
-// SHA-256 of that value, which is all the database stores.
-func newSessionToken() (token string, tokenHash []byte, err error) {
+// newToken returns a fresh random token and the SHA-256 of that value. It backs
+// both session cookies and emailed reset/verify links; only the hash is ever
+// stored, so a leaked database still cannot be used to authenticate.
+func newToken() (token string, tokenHash []byte, err error) {
 	raw := make([]byte, sessionTokenBytes)
 	if _, err := rand.Read(raw); err != nil {
 		return "", nil, err
@@ -33,7 +34,7 @@ func newSessionToken() (token string, tokenHash []byte, err error) {
 // createSession stores a new session for userID and returns the raw cookie
 // value.
 func (s *Service) createSession(ctx context.Context, userID int64) (string, error) {
-	token, tokenHash, err := newSessionToken()
+	token, tokenHash, err := newToken()
 	if err != nil {
 		return "", err
 	}
@@ -47,8 +48,8 @@ func (s *Service) createSession(ctx context.Context, userID int64) (string, erro
 	return token, nil
 }
 
-// hashToken returns the SHA-256 of a cookie value, matching what createSession
-// stored in sessions.token_hash.
+// hashToken returns the SHA-256 of a token value, matching what createSession
+// and the reset flow stored in the token_hash columns.
 func hashToken(token string) []byte {
 	sum := sha256.Sum256([]byte(token))
 	return sum[:]

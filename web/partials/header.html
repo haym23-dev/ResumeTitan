@@ -3,11 +3,19 @@
     <a class="brand" href="/index.html">
       Resume<span class="brand__accent">Titan</span>
     </a>
+    <!--
+      data-auth="out" links are for visitors with no session, "in" for signed-in
+      ones. components.js shows the right set once it knows which this is; the
+      signed-in button starts hidden so a visitor never sees it flash.
+    -->
     <nav class="site-nav" aria-label="Primary">
       <a href="/index.html">Home</a>
       <a href="/dashboard.html">Dashboard</a>
-      <a href="/login.html">Log in</a>
-      <a class="btn btn--ghost" href="/register.html">Get started</a>
+      <a data-auth="out" href="/login.html">Log in</a>
+      <a data-auth="out" class="btn btn--ghost" href="/register.html">Get started</a>
+      <button data-auth="in" data-action="logout" class="btn btn--ghost" type="button" hidden>
+        Log out
+      </button>
     </nav>
   </div>
 </header>

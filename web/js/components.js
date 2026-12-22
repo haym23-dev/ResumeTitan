@@ -8,7 +8,13 @@
    Each custom element fetches its HTML fragment from /partials once and
    injects it (light DOM, so existing CSS keeps working). The active nav link
    is marked with aria-current="page".
+
+   The header also renders the session: the nav's data-auth="out" links (log in,
+   get started) are for visitors with no session and its data-auth="in" button
+   (log out) for signed-in ones.
    ========================================================================== */
+
+import { auth } from "/js/api.js";
 
 /** Fragment cache: one network request per partial, shared across instances. */
 const fragmentCache = new Map();
@@ -41,6 +47,38 @@ function normalize(path) {
   return path.replace(/\/index\.html$/, "/");
 }
 
+/**
+ * applySession swaps the header's signed-out links for the log-out button when
+ * there is a session, and wires that button to end it. It never throws: the
+ * header must still render when the API is unreachable, which is why the
+ * signed-out links are the markup's default.
+ */
+async function applySession(root) {
+  let user = null;
+  try {
+    user = await auth.session();
+  } catch {
+    /* Leave the default, signed-out links alone. */
+  }
+
+  const state = user ? "in" : "out";
+  for (const el of root.querySelectorAll("[data-auth]")) {
+    el.hidden = el.dataset.auth !== state;
+  }
+
+  const logout = root.querySelector("[data-action=logout]");
+  if (!logout) return;
+  logout.addEventListener("click", async () => {
+    logout.disabled = true;
+    try {
+      await auth.logout();
+    } catch {
+      /* Logging out is best effort; the cookie is cleared either way. */
+    }
+    location.assign("/index.html");
+  });
+}
+
 class SiteHeader extends HTMLElement {
   async connectedCallback() {
     try {
@@ -51,7 +89,11 @@ class SiteHeader extends HTMLElement {
       this.innerHTML =
         '<header class="site-header"><div class="container">' +
         '<a class="brand" href="/index.html">ResumeTitan</a></div></header>';
+      return;
     }
+    // The nav's links depend on whether there is a session, so this runs after
+    // the fragment is in place rather than blocking the header's paint.
+    void applySession(this);
   }
 }
 

@@ -11,6 +11,7 @@ import (
 
 	"resumetitan/internal/db"
 	"resumetitan/internal/db/sqlcgen"
+	"resumetitan/internal/mail"
 )
 
 // ErrEmailTaken is returned by Signup when the (normalized) email already has
@@ -48,15 +49,39 @@ type Service struct {
 	DB         *db.DB
 	SessionTTL time.Duration
 	now        func() time.Time
+	// touchInterval is the minimum time between sliding-expiry writes. Kept
+	// below SessionTTL so short-lived sessions still slide.
+	touchInterval time.Duration
+	// limiter throttles the credential endpoints, keyed per IP and per email.
+	limiter *Limiter
+	// mailer delivers auth email and renderer builds it. Both are injected, so
+	// tests capture messages instead of sending them.
+	mailer   mail.Sender
+	renderer *mail.Renderer
 }
 
-// NewService returns an auth Service. A non-positive sessionTTL falls back to
-// 30 days.
-func NewService(database *db.DB, sessionTTL time.Duration) *Service {
+// NewService returns an auth Service wired to the mailer that delivers its
+// reset links. A non-positive sessionTTL falls back to 30 days.
+func NewService(database *db.DB, sessionTTL time.Duration, mailer mail.Sender, renderer *mail.Renderer) *Service {
 	if sessionTTL <= 0 {
 		sessionTTL = 30 * 24 * time.Hour
 	}
-	return &Service{DB: database, SessionTTL: sessionTTL, now: time.Now}
+	touch := 24 * time.Hour
+	if touch >= sessionTTL {
+		touch = sessionTTL / 2
+	}
+	if touch <= 0 {
+		touch = time.Second
+	}
+	return &Service{
+		DB:            database,
+		SessionTTL:    sessionTTL,
+		now:           time.Now,
+		touchInterval: touch,
+		limiter:       NewLimiter(attemptLimit, attemptWindow),
+		mailer:        mailer,
+		renderer:      renderer,
+	}
 }
 
 // Signup creates a user and an initial session. The email is normalized before

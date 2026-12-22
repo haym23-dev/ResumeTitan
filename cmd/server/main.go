@@ -13,6 +13,7 @@ import (
 	"resumetitan/internal/config"
 	"resumetitan/internal/db"
 	"resumetitan/internal/httpx"
+	"resumetitan/internal/mail"
 	"resumetitan/web"
 	"syscall"
 	"time"
@@ -59,21 +60,47 @@ func run(ctx context.Context, stop func()) error {
 
 	mux := http.NewServeMux()
 
-	// Add endpoints for web and api
+	// Static frontend is served at /; the JSON API lives under /api/ in its own
+	// mux so the session middleware only runs for API requests.
 	static, err := httpx.NewStaticHandler(web.Files)
 	if err != nil {
 		return fmt.Errorf("static assets: %w", err)
 	}
 	mux.Handle("/", static)
-	mux.HandleFunc("GET /api/health", httpx.HealthHandler(database))
-	mux.HandleFunc("GET /api/ping", httpx.HandlePing)
 
-	authSvc := auth.NewService(database, cfg.SessionTTL)
-	mux.HandleFunc("POST /api/auth/signup", authSvc.SignupHandler())
-	mux.HandleFunc("POST /api/auth/login", authSvc.LoginHandler())
-	mux.HandleFunc("POST /api/auth/logout", authSvc.LogoutHandler())
+	renderer, err := mail.NewRenderer(cfg.AppBaseURL)
+	if err != nil {
+		return fmt.Errorf("mail templates: %w", err)
+	}
+	mailer := mail.New(mail.Config{
+		Host:    cfg.SMTPHost,
+		Port:    cfg.SMTPPort,
+		User:    cfg.SMTPUser,
+		Pass:    cfg.SMTPPass,
+		From:    cfg.MailFrom,
+		DevMode: cfg.DevMode,
+	})
 
-	mux.HandleFunc("/api/", httpx.NotFoundHandler)
+	authSvc := auth.NewService(database, cfg.SessionTTL, mailer, renderer)
+
+	api := http.NewServeMux()
+	api.HandleFunc("GET /api/health", httpx.HealthHandler(database))
+	api.HandleFunc("GET /api/ping", httpx.HandlePing)
+	api.HandleFunc("POST /api/auth/signup", authSvc.SignupHandler())
+	api.HandleFunc("POST /api/auth/login", authSvc.LoginHandler())
+	api.HandleFunc("POST /api/auth/logout", authSvc.LogoutHandler())
+	api.HandleFunc("POST /api/auth/reset/request", authSvc.ResetRequestHandler())
+	api.HandleFunc("POST /api/auth/reset/confirm", authSvc.ResetConfirmHandler())
+	api.HandleFunc("POST /api/auth/verify", authSvc.VerifyEmailHandler())
+	api.Handle("GET /api/auth/me", authSvc.RequireUser(authSvc.MeHandler()))
+	api.Handle("DELETE /api/auth/me", authSvc.RequireUser(authSvc.DeleteAccountHandler()))
+	api.Handle("POST /api/auth/password", authSvc.RequireUser(authSvc.ChangePasswordHandler()))
+	api.HandleFunc("/api/", httpx.NotFoundHandler)
+
+	mux.Handle("/api/", authSvc.SessionMiddleware(api))
+
+	// Drop expired sessions at startup and hourly while the process runs.
+	authSvc.StartSessionCleanup(ctx)
 
 	// ---Add middleware---
 	// Panic shutdown recovery
