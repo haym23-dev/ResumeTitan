@@ -6,7 +6,10 @@ import (
 	"net/http"
 )
 
-func writeJSON(w http.ResponseWriter, status int, data any) {
+// WriteJSON marshals data and writes it as an application/json response with
+// the given status. It marshals before committing the status, so an encode
+// failure still yields a well-formed 500 envelope.
+func WriteJSON(w http.ResponseWriter, status int, data any) {
 	body, err := json.Marshal(data)
 	if err != nil {
 		slog.Error("encode json response", "err", err)
@@ -25,6 +28,7 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 	}
 }
 
-func writeNoContent(w http.ResponseWriter) {
+// WriteNoContent writes a bare 204 response.
+func WriteNoContent(w http.ResponseWriter) {
 	w.WriteHeader(http.StatusNoContent)
 }

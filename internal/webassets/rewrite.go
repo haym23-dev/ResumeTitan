@@ -12,8 +12,14 @@ import (
 var htmlAttrRe = regexp.MustCompile(`(?:^|[\s>])(href|src)(\s*=\s*)("[^"]*"|'[^']*')`)
 
 // jsStringRe matches a single- or double-quoted JavaScript string literal,
-// tolerating backslash escapes so an escaped quote does not end the match.
-var jsStringRe = regexp.MustCompile(`"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'`)
+// tolerating backslash escapes so an escaped quote does not end the match. The
+// character before the opening quote is captured too, so an opening quote can
+// be required to start a token.
+//
+// That guard matters: without it, an apostrophe in prose ("the nav's links")
+// pairs with the next apostrophe and swallows every literal in between, which
+// silently leaves those references unrewritten.
+var jsStringRe = regexp.MustCompile(`(^|[^\w])("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')`)
 
 // Rewrite returns content with references to known assets replaced by their
 // hashed paths. filePath is the logical path of the file being rewritten
@@ -62,21 +68,28 @@ func (m *Manifest) rewriteHTML(file, content string) string {
 }
 
 func (m *Manifest) rewriteJS(file, content string) string {
-	return jsStringRe.ReplaceAllStringFunc(content, func(lit string) string {
+	return jsStringRe.ReplaceAllStringFunc(content, func(match string) string {
+		// The match carries the character before the opening quote (empty at the
+		// very start). It is not part of the literal and goes back untouched.
+		prefix, lit := "", match
+		if first := match[0]; first != '"' && first != '\'' {
+			prefix, lit = match[:1], match[1:]
+		}
+
 		quote := lit[0]
 		inner := lit[1 : len(lit)-1]
 
 		// Escaped content is never a plain asset path.
 		if strings.ContainsRune(inner, '\\') {
-			return lit
+			return match
 		}
 
 		rewritten, ok := m.rewriteRef(file, inner)
 		if !ok {
-			return lit
+			return match
 		}
 
-		return string(quote) + rewritten + string(quote)
+		return prefix + string(quote) + rewritten + string(quote)
 	})
 }
 

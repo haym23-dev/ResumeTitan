@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Confirm your email — ResumeTitan</title>
+  <meta name="description" content="Confirm your email address for ResumeTitan." />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/pages.css" />
+  <link rel="icon" href="/assets/favicon.svg" />
+</head>
+<!--
+  The page the verification email links to (E3.11). There is nothing to fill in:
+  it reads ?token= and confirms the address as soon as it loads.
+-->
+<body data-page="verify-email">
+  <site-header></site-header>
+
+  <main>
+    <section class="auth container">
+      <div class="auth__card card stack">
+        <div class="stack" data-state="pending">
+          <h1>Confirming your address…</h1>
+          <p class="text-muted">One moment.</p>
+        </div>
+
+        <div class="auth__notice" data-state="done" role="status" hidden>
+          <p>
+            Confirmed — thanks. Your email address is verified.
+          </p>
+          <p>
+            <a class="btn btn--primary" href="/login.html">Log in</a>
+          </p>
+        </div>
+
+        <div class="stack" data-state="dead" hidden>
+          <h1>That link no longer works</h1>
+          <p class="text-muted" data-reason></p>
+          <p class="text-muted">
+            Your address stays unconfirmed until a working link is used.
+          </p>
+          <a class="btn btn--secondary btn--lg" href="/login.html">Go to log in</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <site-footer></site-footer>
+
+  <!-- Defines <site-header> and <site-footer> (fetches /partials/*.html). -->
+  <script type="module" src="/js/components.js"></script>
+  <script type="module" src="/js/auth-pages.js"></script>
+</body>
+</html>

@@ -15,13 +15,20 @@ func TestEmbeddedAssetsBuild(t *testing.T) {
 		t.Fatalf("Build(web.Files) error: %v", err)
 	}
 
-	for _, page := range []string{"index.html", "editor.html", "dashboard.html", "404.html"} {
+	for _, page := range []string{
+		"index.html", "editor.html", "dashboard.html", "404.html",
+		"register.html", "login.html", "forgot-password.html",
+		"reset.html", "verify.html",
+	} {
 		if !m.IsPage(page) {
 			t.Errorf("%q was not classified as a page", page)
 		}
 	}
 
-	for _, asset := range []string{"css/base.css", "js/editor.js", "partials/header.html", "mock/resume.json"} {
+	for _, asset := range []string{
+		"css/base.css", "js/editor.js", "partials/header.html", "mock/resume.json",
+		"js/api.js", "js/auth-pages.js",
+	} {
 		if _, ok := m.Hashed(asset); !ok {
 			t.Errorf("%q was not classified as an asset", asset)
 		}

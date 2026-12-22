@@ -41,7 +41,9 @@ func decodeError(err error) *APIError {
 	return BadRequest("request body could not be parsed")
 }
 
-func decodeJSON(r *http.Request, dst any) *APIError {
+// DecodeJSON reads a single JSON object into dst, rejecting unknown fields and
+// trailing data, and mapping decode failures to a 400/413 APIError.
+func DecodeJSON(r *http.Request, dst any) *APIError {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 

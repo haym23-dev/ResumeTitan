@@ -61,7 +61,7 @@ func RecoveryMiddleware(next http.Handler) http.Handler {
 					"stack", string(debug.Stack()),
 				)
 
-				writeError(w, internalError())
+				WriteError(w, internalError())
 			}
 		}()
 
@@ -74,7 +74,7 @@ func MaxBodySizeMiddleware(maxBytes int64) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.ContentLength > maxBytes {
-				writeError(w, TooLarge("request body too large"))
+				WriteError(w, TooLarge("request body too large"))
 				return
 			}
 

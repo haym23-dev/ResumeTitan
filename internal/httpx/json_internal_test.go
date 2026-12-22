@@ -29,7 +29,7 @@ func (f *failingWriter) Write([]byte) (int, error) {
 
 func TestWriteJSON(t *testing.T) {
 	rec := httptest.NewRecorder()
-	writeJSON(rec, http.StatusCreated, map[string]string{"hello": "world"})
+	WriteJSON(rec, http.StatusCreated, map[string]string{"hello": "world"})
 
 	if rec.Code != http.StatusCreated {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusCreated)
@@ -45,7 +45,7 @@ func TestWriteJSON(t *testing.T) {
 func TestWriteJSONFailsClosedOnEncodeError(t *testing.T) {
 	rec := httptest.NewRecorder()
 	// A channel cannot be marshaled, forcing the error branch.
-	writeJSON(rec, http.StatusOK, make(chan int))
+	WriteJSON(rec, http.StatusOK, make(chan int))
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -58,7 +58,7 @@ func TestWriteJSONFailsClosedOnEncodeError(t *testing.T) {
 
 func TestWriteJSONWriteFailureDoesNotPanic(t *testing.T) {
 	w := &failingWriter{}
-	writeJSON(w, http.StatusOK, map[string]string{"ok": "true"})
+	WriteJSON(w, http.StatusOK, map[string]string{"ok": "true"})
 
 	if w.status != http.StatusOK {
 		t.Errorf("status = %d, want %d", w.status, http.StatusOK)
@@ -67,7 +67,7 @@ func TestWriteJSONWriteFailureDoesNotPanic(t *testing.T) {
 
 func TestWriteNoContent(t *testing.T) {
 	rec := httptest.NewRecorder()
-	writeNoContent(rec)
+	WriteNoContent(rec)
 
 	if rec.Code != http.StatusNoContent {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusNoContent)

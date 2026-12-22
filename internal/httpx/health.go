@@ -22,11 +22,11 @@ func HealthHandler(p Pinger) http.HandlerFunc {
 			defer cancel()
 
 			if err := p.Ping(ctx); err != nil {
-				writeError(w, Internal(ctx, err))
+				WriteError(w, Internal(ctx, err))
 				return
 			}
 		}
-		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	}
 }
 

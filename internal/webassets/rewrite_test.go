@@ -173,6 +173,27 @@ func TestRewriteJSDoesNotCorruptNestedQuotes(t *testing.T) {
 	}
 }
 
+func TestRewriteJSSurvivesApostrophesInProse(t *testing.T) {
+	m := buildTestManifest(t)
+	hash := m.Hash()
+
+	// An apostrophe in prose used to pair with the next apostrophe and swallow
+	// every literal between them, so the references in those literals were
+	// silently left unrewritten.
+	in := "// the nav's links\n" +
+		`import { auth } from "/js/state.js";` + "\n" +
+		"// the page's links\n" +
+		`loadFragment("/partials/header.html");`
+	want := "// the nav's links\n" +
+		`import { auth } from "/js/state.` + hash + `.js";` + "\n" +
+		"// the page's links\n" +
+		`loadFragment("/partials/header.` + hash + `.html");`
+
+	if got := string(m.Rewrite("js/components.js", []byte(in))); got != want {
+		t.Errorf("references after an apostrophe were not rewritten:\n got: %s\nwant: %s", got, want)
+	}
+}
+
 func TestRewriteIgnoresOtherFiles(t *testing.T) {
 	m := buildTestManifest(t)
 

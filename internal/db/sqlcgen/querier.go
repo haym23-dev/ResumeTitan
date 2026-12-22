@@ -9,15 +9,24 @@ import (
 )
 
 type Querier interface {
+	// Claims a live token for one call: the row is gone by the time the caller acts
+	// on it, so a token can only ever be used once. Returns the owner, or no rows
+	// when the token is unknown, expired or of the wrong purpose.
+	ClaimEmailToken(ctx context.Context, arg ClaimEmailTokenParams) (int64, error)
+	CreateEmailToken(ctx context.Context, arg CreateEmailTokenParams) error
 	CreateResume(ctx context.Context, arg CreateResumeParams) (Resume, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
+	DeleteEmailToken(ctx context.Context, tokenHash []byte) error
+	DeleteEmailTokensByPurpose(ctx context.Context, arg DeleteEmailTokensByPurposeParams) error
+	DeleteEmailTokensForUser(ctx context.Context, userID int64) error
 	// owner-scope: global (maintenance: removes dead rows for every user)
 	DeleteExpiredSessions(ctx context.Context) error
 	DeleteResume(ctx context.Context, arg DeleteResumeParams) error
 	DeleteSession(ctx context.Context, tokenHash []byte) error
 	DeleteSessionsForUser(ctx context.Context, userID int64) error
 	DeleteUser(ctx context.Context, id int64) error
+	GetEmailToken(ctx context.Context, arg GetEmailTokenParams) (EmailToken, error)
 	GetResume(ctx context.Context, arg GetResumeParams) (Resume, error)
 	GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (Session, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
@@ -26,6 +35,7 @@ type Querier interface {
 	ListResumesByUser(ctx context.Context, userID int64) ([]Resume, error)
 	SetEmailVerified(ctx context.Context, id int64) error
 	UpdateResume(ctx context.Context, arg UpdateResumeParams) error
+	UpdateSessionExpiry(ctx context.Context, arg UpdateSessionExpiryParams) error
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error
 }
 
